@@ -1,0 +1,8 @@
+# Sanal ortam: her bilgisayarda requirements.txt ile yeniden oluşturulur
+.venv/
+
+# Python'un otomatik ürettiği önbellek dosyaları
+__pycache__/
+
+# Claude Code'un yerel ayarları (bu bilgisayara özel)
+.claude/
