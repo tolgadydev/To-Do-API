@@ -37,7 +37,12 @@ Endpoint'leri denemek için etkileşimli dokümantasyon: http://127.0.0.1:8000/d
 
 Ortamı aktifleştirmeden çalıştırmak için venv'in Python'u doğrudan çağrılır: `.\.venv\Scripts\python.exe -m uvicorn main:app --reload`
 
-Testler pytest ile yazılacak (Aşama 2'de `pytest` ve `httpx` requirements.txt'e eklenecek). Henüz linter yok.
+Testler pytest ile `test_todos.py` içinde yazılır ve FastAPI `TestClient` kullanır. Starlette `TestClient` için `httpx` değil `httpx2` gerekir, aksi halde deprecation uyarısı verir. Henüz linter yok.
+
+```powershell
+python -m pytest -q                                          # tüm testler
+python -m pytest -q test_todos.py::test_hic_gorev_yokken_liste_bos_doner   # tek test
+```
 
 ## Yapı
 
