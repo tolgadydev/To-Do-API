@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bu bir öğrenme projesi: FastAPI ile yazılan bir To-Do REST API'si. Kullanıcı REST mantığını, HTTP metodlarını ve veritabanı bağlantısını aşama aşama öğrenmek istiyor. Kullanıcıyla Türkçe konuşulur ve her adımda ne yapıldığı ve neden yapıldığı açıklanır. Koddaki yorumlar da Türkçedir.
 
-Planlanan aşamalar (1. aşama tamamlandı):
+Planlanan aşamalar (1. ve 2. aşama tamamlandı):
 1. Kurulum: venv ve FastAPI "merhaba" sunucusu (`main.py`)
 2. REST/HTTP temelleri ve bellekteki bir liste üzerinde CRUD
 3. Veriyi SQLite'a taşımak
@@ -46,7 +46,12 @@ python -m pytest -q test_todos.py::test_hic_gorev_yokken_liste_bos_doner   # tek
 
 ## Yapı
 
-- `main.py`: FastAPI `app` nesnesi ve tüm endpoint'ler (şimdilik tek dosya).
+- `main.py`: FastAPI `app` nesnesi ve tüm endpoint'ler (şimdilik tek dosya). Görevler bellekte `todos` listesinde, id'ler hiç azalmayan `next_id` sayacıyla üretilir. `find_todo` yardımcı fonksiyonu görevi bulur ya da 404 fırlatır, GET/PUT/DELETE bunu kullanır.
+- `test_todos.py`: Autouse fixture her testten önce `todos` listesini ve `next_id` sayacını sıfırlar. Bellekte yeni bir durum eklenirse o da burada sıfırlanmalı.
+
+Ertelenen konular:
+- **Eşzamanlılık:** `next_id` okuma/artırma ve `find_todo` + `remove` kilitsiz. Python 3.13 (GIL açık) bu kodda bu adımlar arasında thread geçişi yapmadığı için yarış pratikte oluşmuyor. Bu deneyle doğrulandı. Ancak araya bir Python fonksiyon çağrısı eklenirse yarış ortaya çıkar. Aşama 3'te id üretimi ve silme SQLite'a geçince yeniden değerlendirilecek.
+- **Aşama 4 için:** Boş başlık kabul ediliyor. PUT gövdesindeki bilinmeyen alanlar sessizce yok sayılıyor.
 - `requirements.txt`: Paketler `==` ile sabitlenmiştir. Yeni bir paket eklendiğinde bu dosya da güncellenir.
 - `.venv/`, `__pycache__/` ve `.claude/` Git'e eklenmez. `.venv` kopyalanmaz veya commit'lenmez, `requirements.txt` ile yeniden oluşturulur.
 

@@ -1,7 +1,7 @@
 # main.py — To-Do API'nin giriş noktası
 #
-# AŞAMA 1: Sadece sunucunun ayağa kalktığını görmek istiyoruz.
-# CRUD işlemlerini bir sonraki aşamada ekleyeceğiz.
+# Görevler için CRUD endpoint'leri (oluştur, oku, güncelle, sil).
+# Veri şimdilik bellekte, bir Python listesinde tutuluyor.
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -66,17 +66,28 @@ def create_todo(todo: TodoCreate):
     return new_todo
 
 
+# Yardımcı fonksiyon: id'ye göre görevi bulur, yoksa 404 fırlatır.
+# GET, PUT ve DELETE'in üçü de bu aramaya ihtiyaç duyduğu için
+# kod tek bir yerde duruyor. Bir değişiklik gerekirse (örneğin
+# hata mesajı), tek yerden değiştirmek yeterli.
+# Başında @app.get gibi bir dekoratör yok, yani bir endpoint DEĞİL,
+# sadece endpoint'lerin kullandığı sıradan bir Python fonksiyonu.
+def find_todo(todo_id: int):
+    for todo in todos:
+        if todo["id"] == todo_id:
+            return todo
+    # Döngü bitti ve görev bulunamadı. raise ile fonksiyonu burada keseriz.
+    # HTTPException, onu çağıran endpoint'ten de çıkıp FastAPI'ye ulaşır,
+    # FastAPI de bunu istemciye 404 ve {"detail": "..."} olarak iletir.
+    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+
+
 # {todo_id} bir "path parametresi": URL'nin değişken kısmı.
 # /todos/1 isteğinde todo_id = 1, /todos/42 isteğinde todo_id = 42 olur.
 # todo_id: int yazdığımız için FastAPI URL'deki "1" metnini sayıya çevirir.
 @app.get("/todos/{todo_id}")
 def get_todo(todo_id: int):
-    for todo in todos:
-        if todo["id"] == todo_id:
-            return todo
-    # Döngü bitti ve görev bulunamadı. raise ile fonksiyonu burada keseriz,
-    # FastAPI de bunu istemciye 404 ve {"detail": "..."} olarak iletir.
-    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    return find_todo(todo_id)
 
 
 # PUT ile gelen verinin şablonu. PUT "tamamını değiştir" demek olduğu için
@@ -91,23 +102,18 @@ class TodoUpdate(BaseModel):
 def update_todo(todo_id: int, todo_update: TodoUpdate):
     # FastAPI iki parametreyi nereden alacağını tipinden anlar:
     # todo_id → URL'den (path parametresi), todo_update → gövdeden (Pydantic modeli).
-    for todo in todos:
-        if todo["id"] == todo_id:
-            # todo, listedeki sözlüğün KENDİSİ (kopyası değil).
-            # Onu değiştirmek listedeki kaydı da değiştirir.
-            todo["title"] = todo_update.title
-            todo["completed"] = todo_update.completed
-            return todo
-    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    todo = find_todo(todo_id)
+    # todo, listedeki sözlüğün KENDİSİ (kopyası değil).
+    # Onu değiştirmek listedeki kaydı da değiştirir.
+    todo["title"] = todo_update.title
+    todo["completed"] = todo_update.completed
+    return todo
 
 
 # DELETE = "sil". status_code=204 → "başarılı, gönderecek içerik yok."
 @app.delete("/todos/{todo_id}", status_code=204)
 def delete_todo(todo_id: int):
-    for todo in todos:
-        if todo["id"] == todo_id:
-            todos.remove(todo)
-            # Hiçbir şey döndürmüyoruz (return = return None).
-            # FastAPI 204 yanıtını gövdesiz gönderir.
-            return
-    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+    todo = find_todo(todo_id)
+    todos.remove(todo)
+    # Hiçbir şey döndürmüyoruz (fonksiyon None döner).
+    # FastAPI 204 yanıtını gövdesiz gönderir.
