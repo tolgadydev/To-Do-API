@@ -15,6 +15,15 @@ Planlanan aşamalar (1. aşama tamamlandı):
 
 Her aşama küçük tutulur ve bir sonrakine geçmeden önce açıklanır. Kullanıcı bir adımı kendisi yapmak istediğinde (örneğin venv kurulumu veya git komutları), komutları çalıştırmak yerine açıklamalı olarak verilir.
 
+## Kullanılacak skill'ler
+
+Kullanıcı bu projede aşağıdaki skill'lerin kullanılmasını istiyor:
+
+- **test-driven-development:** Aşama 2'den itibaren her yeni endpoint veya davranış önce bir testle yazılır. Önce testin başarısız olduğu gösterilir (kırmızı), sonra en az kodla test geçirilir (yeşil), sonra gerekirse kod sadeleştirilir. Kullanıcıya her döngüde ne olduğu açıklanır.
+- **systematic-debugging:** Bir test başarısız olduğunda veya beklenmedik bir hata çıktığında, düzeltme önermeden önce kök neden bulunur.
+- **code-review:** Her aşamanın sonunda, commit'lemeden önce o aşamanın değişiklikleri incelenir. Bulgular kullanıcıya açıklanır.
+- **graphify:** Proje birden fazla dosyaya bölündüğünde (Aşama 3, SQLite ile) mimariyi ve dosyalar arası ilişkileri görmek için kullanılır. Tek dosyalı haldeyken pek anlam taşımaz.
+
 ## Komutlar (Windows / PowerShell)
 
 ```powershell
@@ -28,7 +37,7 @@ Endpoint'leri denemek için etkileşimli dokümantasyon: http://127.0.0.1:8000/d
 
 Ortamı aktifleştirmeden çalıştırmak için venv'in Python'u doğrudan çağrılır: `.\.venv\Scripts\python.exe -m uvicorn main:app --reload`
 
-Henüz test veya linter yok.
+Testler pytest ile yazılacak (Aşama 2'de `pytest` ve `httpx` requirements.txt'e eklenecek). Henüz linter yok.
 
 ## Yapı
 
