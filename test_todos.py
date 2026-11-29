@@ -22,6 +22,9 @@ client = TestClient(app)          # app'imize bağlı bir istemci oluştur
 @pytest.fixture(autouse=True)
 def bos_listeyle_basla():
     main.todos.clear()
+    # Sayaç da sıfırlanmalı. Yoksa önceki testlerin artırdığı değerden
+    # devam eder ve "ilk görevin id'si 1" beklentisi bozulur.
+    main.next_id = 1
 
 
 def test_hic_gorev_yokken_liste_bos_doner():
@@ -71,3 +74,75 @@ def test_olmayan_gorev_okununca_404_doner():
     # zaten 404 döner. Hata mesajını da kontrol ederek bu 404'ün
     # BİZİM kodumuzdan geldiğinden emin oluyoruz.
     assert response.json() == {"detail": "Görev bulunamadı"}
+
+
+def test_gorev_put_ile_guncellenir():
+    client.post("/todos", json={"title": "Süt al"})
+
+    # PUT ile görevin YENİ halini bütün olarak gönderiyoruz.
+    response = client.put("/todos/1", json={"title": "Ekmek al", "completed": True})
+
+    assert response.status_code == 200
+    # id aynı kalır, değişen alanlar yeni değerlerini alır.
+    assert response.json() == {"id": 1, "title": "Ekmek al", "completed": True}
+
+
+def test_guncellenen_gorev_okununca_yeni_hali_doner():
+    # Güncelleme sadece yanıtta değil, gerçekten kayıtta da olmuş mu?
+    client.post("/todos", json={"title": "Süt al"})
+    client.put("/todos/1", json={"title": "Ekmek al", "completed": True})
+
+    response = client.get("/todos/1")
+
+    assert response.json() == {"id": 1, "title": "Ekmek al", "completed": True}
+
+
+def test_olmayan_gorev_guncellenince_404_doner():
+    response = client.put("/todos/999", json={"title": "Ekmek al", "completed": True})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Görev bulunamadı"}
+
+
+def test_gorev_silinince_204_doner():
+    client.post("/todos", json={"title": "Süt al"})
+
+    response = client.delete("/todos/1")
+
+    # 204 No Content: "başarılı, ama sana geri gönderecek bir şeyim yok."
+    assert response.status_code == 204
+    # Gövde gerçekten boş mu? response.content ham baytları verir.
+    assert response.content == b""
+
+
+def test_silinen_gorev_artik_okunamaz():
+    # Silme gerçekten kayıttan da kaldırdı mı?
+    client.post("/todos", json={"title": "Süt al"})
+    client.delete("/todos/1")
+
+    response = client.get("/todos/1")
+
+    assert response.status_code == 404
+
+
+def test_olmayan_gorev_silinince_404_doner():
+    response = client.delete("/todos/999")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Görev bulunamadı"}
+
+
+def test_silmeden_sonra_eklenen_gorev_yeni_bir_id_alir():
+    # Hazırla: iki görev oluştur (id 1 ve 2), sonra 1'i sil.
+    # Listede sadece id'si 2 olan "Ekmek al" kalır.
+    client.post("/todos", json={"title": "Süt al"})
+    client.post("/todos", json={"title": "Ekmek al"})
+    client.delete("/todos/1")
+
+    # Yap: üçüncü bir görev ekle.
+    response = client.post("/todos", json={"title": "Çay al"})
+
+    # Kontrol et: yeni görev daha önce hiç kullanılmamış bir id almalı.
+    # 2 olamaz (Ekmek al'ın id'si), 1 de olamaz (silinmiş bir görevin
+    # id'si tekrar kullanılırsa, eski id'yi bilen biri yanlış göreve ulaşır).
+    assert response.json() == {"id": 3, "title": "Çay al", "completed": False}

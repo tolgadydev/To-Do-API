@@ -25,6 +25,10 @@ def read_root():
 # Sunucu kapanınca liste sıfırlanır. Kalıcılığı Aşama 3'te SQLite ile ekleyeceğiz.
 todos = []
 
+# Bir sonraki görevin alacağı id. Her yeni görevde 1 artar ve hiç azalmaz,
+# böylece silinen görevlerin id'leri asla tekrar kullanılmaz.
+next_id = 1
+
 
 # GET = "oku". REST'te bir koleksiyonun tamamını okumak için
 # koleksiyonun adresine (/todos) GET isteği atılır.
@@ -46,11 +50,18 @@ class TodoCreate(BaseModel):
 def create_todo(todo: TodoCreate):
     # Parametrenin tipi bir Pydantic modeli olduğu için FastAPI,
     # isteğin gövdesindeki JSON'u okuyup TodoCreate nesnesine çevirir.
+
+    # global: "next_id derken fonksiyonun dışındaki, modül düzeyindeki
+    # değişkeni kastediyorum." Bu satır olmasaydı, aşağıdaki
+    # next_id += 1 fonksiyon içinde yeni bir yerel değişken sanılırdı.
+    global next_id
+
     new_todo = {
-        "id": len(todos) + 1,   # şimdilik en basit id üretimi
+        "id": next_id,
         "title": todo.title,
         "completed": False,     # yeni görev varsayılan olarak tamamlanmamıştır
     }
+    next_id += 1
     todos.append(new_todo)
     return new_todo
 
@@ -65,4 +76,38 @@ def get_todo(todo_id: int):
             return todo
     # Döngü bitti ve görev bulunamadı. raise ile fonksiyonu burada keseriz,
     # FastAPI de bunu istemciye 404 ve {"detail": "..."} olarak iletir.
+    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+
+
+# PUT ile gelen verinin şablonu. PUT "tamamını değiştir" demek olduğu için
+# iki alan da zorunlu. id yok, çünkü id URL'de (/todos/1) zaten belli.
+class TodoUpdate(BaseModel):
+    title: str
+    completed: bool
+
+
+# Aynı adres (/todos/{todo_id}), farklı metod: GET okur, PUT günceller.
+@app.put("/todos/{todo_id}")
+def update_todo(todo_id: int, todo_update: TodoUpdate):
+    # FastAPI iki parametreyi nereden alacağını tipinden anlar:
+    # todo_id → URL'den (path parametresi), todo_update → gövdeden (Pydantic modeli).
+    for todo in todos:
+        if todo["id"] == todo_id:
+            # todo, listedeki sözlüğün KENDİSİ (kopyası değil).
+            # Onu değiştirmek listedeki kaydı da değiştirir.
+            todo["title"] = todo_update.title
+            todo["completed"] = todo_update.completed
+            return todo
+    raise HTTPException(status_code=404, detail="Görev bulunamadı")
+
+
+# DELETE = "sil". status_code=204 → "başarılı, gönderecek içerik yok."
+@app.delete("/todos/{todo_id}", status_code=204)
+def delete_todo(todo_id: int):
+    for todo in todos:
+        if todo["id"] == todo_id:
+            todos.remove(todo)
+            # Hiçbir şey döndürmüyoruz (return = return None).
+            # FastAPI 204 yanıtını gövdesiz gönderir.
+            return
     raise HTTPException(status_code=404, detail="Görev bulunamadı")
