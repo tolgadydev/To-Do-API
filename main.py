@@ -5,11 +5,21 @@
 
 import sqlite3
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Path
 
 from database import get_db, init_db
+from models import TodoCreate, TodoUpdate
+
+# SQLite tamsayıları 64 bitte saklar, en büyük değer 2**63 - 1.
+# Python'un int'inin sınırı yok, bu yüzden daha büyük bir id SQL'e
+# verilince sqlite3 OverflowError fırlatır ve istemci 500 alır.
+# Path(le=...) ile id'yi baştan sınırlıyoruz: daha büyük bir değer
+# endpoint'e hiç ulaşmaz, FastAPI kendisi 422 döner.
+# Annotated: "bu bir int, ama şu ek kuralla" demenin yolu. TodoId'yi
+# üç endpoint'te kullanıyoruz, kural tek bir yerde tanımlı.
+TodoId = Annotated[int, Path(le=2**63 - 1)]
 
 
 # lifespan: uygulamanın açılışında ve kapanışında çalışacak kod.
@@ -65,13 +75,6 @@ def list_todos(conn: sqlite3.Connection = Depends(get_db)):
     return [row_to_dict(row) for row in rows]
 
 
-# Pydantic modeli: istemcinin göndermesi gereken verinin "şablonu".
-# FastAPI gelen JSON gövdesini bu şablona göre okur ve kontrol eder.
-# Sadece title var, çünkü id ve completed'ı istemci değil sunucu belirler.
-class TodoCreate(BaseModel):
-    title: str
-
-
 # POST = "oluştur". Koleksiyona (/todos) yeni bir görev ekler.
 # status_code=201 → başarılı olursa varsayılan 200 yerine "201 Created" dön.
 @app.post("/todos", status_code=201)
@@ -96,7 +99,7 @@ def create_todo(todo: TodoCreate, conn: sqlite3.Connection = Depends(get_db)):
 # /todos/1 isteğinde todo_id = 1, /todos/42 isteğinde todo_id = 42 olur.
 # todo_id: int yazdığımız için FastAPI URL'deki "1" metnini sayıya çevirir.
 @app.get("/todos/{todo_id}")
-def get_todo(todo_id: int, conn: sqlite3.Connection = Depends(get_db)):
+def get_todo(todo_id: TodoId, conn: sqlite3.Connection = Depends(get_db)):
     # WHERE id = ?: sadece id'si eşleşen satırı getir.
     # fetchone(): tek bir satır döndürür, satır yoksa None.
     row = conn.execute(
@@ -107,17 +110,10 @@ def get_todo(todo_id: int, conn: sqlite3.Connection = Depends(get_db)):
     return row_to_dict(row)
 
 
-# PUT ile gelen verinin şablonu. PUT "tamamını değiştir" demek olduğu için
-# iki alan da zorunlu. id yok, çünkü id URL'de (/todos/1) zaten belli.
-class TodoUpdate(BaseModel):
-    title: str
-    completed: bool
-
-
 # Aynı adres (/todos/{todo_id}), farklı metod: GET okur, PUT günceller.
 @app.put("/todos/{todo_id}")
 def update_todo(
-    todo_id: int, todo_update: TodoUpdate, conn: sqlite3.Connection = Depends(get_db)
+    todo_id: TodoId, todo_update: TodoUpdate, conn: sqlite3.Connection = Depends(get_db)
 ):
     # UPDATE ... SET ... WHERE: id'si eşleşen satırın sütunlarını değiştir.
     # sqlite3, Python'daki True/False'u otomatik olarak 1/0'a çevirir.
@@ -136,7 +132,7 @@ def update_todo(
 
 # DELETE = "sil". status_code=204 → "başarılı, gönderecek içerik yok."
 @app.delete("/todos/{todo_id}", status_code=204)
-def delete_todo(todo_id: int, conn: sqlite3.Connection = Depends(get_db)):
+def delete_todo(todo_id: TodoId, conn: sqlite3.Connection = Depends(get_db)):
     cursor = conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
     conn.commit()
     if cursor.rowcount == 0:

@@ -178,3 +178,22 @@ def test_en_son_eklenen_gorev_silinince_id_tekrar_kullanilmaz():
 
     # Kontrol et: 2 daha önce silinmiş bir görevin id'siydi, tekrar verilmemeli.
     assert response.json() == {"id": 3, "title": "Çay al", "completed": False}
+
+
+# parametrize: aynı testi farklı girdilerle birden fazla kez çalıştırır.
+# Burada GET, PUT ve DELETE için ayrı ayrı çalışır (3 test olarak sayılır).
+@pytest.mark.parametrize(
+    "metod, govde",
+    [
+        ("GET", None),
+        ("PUT", {"title": "Ekmek al", "completed": True}),
+        ("DELETE", None),
+    ],
+)
+def test_sqlite_sinirindan_buyuk_id_422_doner(metod, govde):
+    # SQLite tamsayıları 64 bitte saklar: en büyük değer 2**63 - 1.
+    # Bundan büyük bir id sunucuyu çökertmemeli (500), "geçersiz istek"
+    # olarak reddedilmeli (422).
+    response = client.request(metod, f"/todos/{2**63}", json=govde)
+
+    assert response.status_code == 422
