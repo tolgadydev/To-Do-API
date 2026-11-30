@@ -6,3 +6,7 @@ __pycache__/
 
 # Claude Code'un yerel ayarları (bu bilgisayara özel)
 .claude/
+
+# SQLite veritabanı dosyası: içinde kullanıcının kendi görevleri var,
+# kod değil. Her bilgisayarda uygulama ilk açıldığında oluşur.
+todos.db

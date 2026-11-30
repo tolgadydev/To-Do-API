@@ -4,10 +4,12 @@
 # göndermemizi sağlar. İstek gerçekten FastAPI'nin içinden geçer,
 # yani endpoint'leri gerçekten çalıştırmış oluruz.
 
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
-import main
+import database
 from main import app
 
 client = TestClient(app)          # app'imize bağlı bir istemci oluştur
@@ -15,16 +17,17 @@ client = TestClient(app)          # app'imize bağlı bir istemci oluştur
 
 # Fixture: pytest'in her testten önce otomatik çalıştırdığı hazırlık kodu.
 # autouse=True → hiçbir teste elle eklemeye gerek yok, hepsine uygulanır.
-# Neden gerekli? main.todos tüm testlerin paylaştığı TEK bir liste.
-# Bir test görev eklerse, sonraki test o görevi görür ve sonuç
-# testlerin çalışma sırasına bağlı hale gelir. Her test temiz bir
-# listeyle başlasın diye listeyi her seferinde boşaltıyoruz.
+#
+# tmp_path ve monkeypatch, pytest'in hazır fixture'ları:
+# - tmp_path: her test için yeni, boş, geçici bir klasör.
+# - monkeypatch: bir değişkeni sadece bu test süresince değiştirir,
+#   test bitince eski değerine geri döndürür.
+# Böylece her test kendi boş veritabanı dosyasıyla başlar. Gerçek
+# todos.db dosyasına hiç dokunulmaz ve testler birbirini etkilemez.
 @pytest.fixture(autouse=True)
-def bos_listeyle_basla():
-    main.todos.clear()
-    # Sayaç da sıfırlanmalı. Yoksa önceki testlerin artırdığı değerden
-    # devam eder ve "ilk görevin id'si 1" beklentisi bozulur.
-    main.next_id = 1
+def gecici_veritabani(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "test.db"))
+    database.init_db()
 
 
 def test_hic_gorev_yokken_liste_bos_doner():
@@ -145,4 +148,33 @@ def test_silmeden_sonra_eklenen_gorev_yeni_bir_id_alir():
     # Kontrol et: yeni görev daha önce hiç kullanılmamış bir id almalı.
     # 2 olamaz (Ekmek al'ın id'si), 1 de olamaz (silinmiş bir görevin
     # id'si tekrar kullanılırsa, eski id'yi bilen biri yanlış göreve ulaşır).
+    assert response.json() == {"id": 3, "title": "Çay al", "completed": False}
+
+
+def test_olusturulan_gorev_veritabani_dosyasina_kaydedilir():
+    client.post("/todos", json={"title": "Süt al"})
+
+    # API'yi atlayıp veritabanı dosyasını doğrudan açıyoruz.
+    # Görev gerçekten dosyaya yazıldıysa burada görmeliyiz.
+    conn = sqlite3.connect(database.DB_PATH)
+    satirlar = conn.execute("SELECT id, title, completed FROM todos").fetchall()
+    conn.close()
+
+    # SQLite'ta ayrı bir bool tipi yok: False, 0 olarak saklanır.
+    # fetchall() her satırı bir tuple (demet) olarak döndürür.
+    assert satirlar == [(1, "Süt al", 0)]
+
+
+def test_en_son_eklenen_gorev_silinince_id_tekrar_kullanilmaz():
+    # Hazırla: iki görev oluştur (id 1 ve 2), sonra EN SON ekleneni (2) sil.
+    # test_silmeden_sonra_eklenen_gorev_yeni_bir_id_alir 1'i siliyordu.
+    # Bu test, en büyük id silindiğinde ne olduğunu kontrol ediyor.
+    client.post("/todos", json={"title": "Süt al"})
+    client.post("/todos", json={"title": "Ekmek al"})
+    client.delete("/todos/2")
+
+    # Yap: yeni bir görev ekle.
+    response = client.post("/todos", json={"title": "Çay al"})
+
+    # Kontrol et: 2 daha önce silinmiş bir görevin id'siydi, tekrar verilmemeli.
     assert response.json() == {"id": 3, "title": "Çay al", "completed": False}
