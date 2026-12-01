@@ -12,8 +12,12 @@ from pydantic import BaseModel, StringConstraints
 # Görev başlığının kuralları. Annotated: "bu bir str, ama şu ek kurallarla".
 # Kurallar tek bir yerde tanımlı, iki model de bu tipi kullanıyor.
 # (main.py'deki TodoId ile aynı fikir.)
+# - strip_whitespace=True: baştaki ve sondaki boşluklar (boşluk, sekme,
+#   satır sonu) kırpılır. "  Süt al  " → "Süt al".
 # - min_length=1: başlık boş olamaz.
-Baslik = Annotated[str, StringConstraints(min_length=1)]
+# Pydantic önce kırpar, SONRA uzunluğa bakar. Bu yüzden "   " önce ""
+# olur ve min_length=1 kuralına takılır.
+Baslik = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 # POST /todos için. Sadece title var, çünkü id'yi veritabanı üretir

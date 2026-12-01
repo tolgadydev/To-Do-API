@@ -225,3 +225,22 @@ def test_bos_baslik_422_doner(metod):
     # 422 Unprocessable Content: "isteğin biçimi doğru (geçerli JSON),
     # ama içeriği kurallara uymuyor."
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("metod", ["POST", "PUT"])
+def test_sadece_bosluktan_olusan_baslik_422_doner(metod):
+    # Üç boşluk + bir sekme (\t): uzunluğu 4, ama içinde görünür bir şey yok.
+    response = gorev_gonder(metod, {"title": "   \t"})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("metod", ["POST", "PUT"])
+def test_basliktaki_kenar_bosluklari_kirpilir(metod):
+    gorev_gonder(metod, {"title": "  Süt al  "})
+
+    # Kaydedilen hali GET ile okuyoruz: kırpma hem yanıtta değil,
+    # veritabanında da olmuş olmalı. Aradaki boşluk ("Süt al") kalmalı.
+    response = client.get("/todos/1")
+
+    assert response.json()["title"] == "Süt al"
