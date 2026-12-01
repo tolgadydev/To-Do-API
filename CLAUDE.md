@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bu bir öğrenme projesi: FastAPI ile yazılan bir To-Do REST API'si. Kullanıcı REST mantığını, HTTP metodlarını ve veritabanı bağlantısını aşama aşama öğrenmek istiyor. Kullanıcıyla Türkçe konuşulur ve her adımda ne yapıldığı ve neden yapıldığı açıklanır. Koddaki yorumlar da Türkçedir.
 
-Planlanan aşamalar (1.–4. aşama tamamlandı):
+Planlanan aşamalar (1.–4. ve 6. aşama tamamlandı):
 1. Kurulum: venv ve FastAPI "merhaba" sunucusu (`main.py`)
 2. REST/HTTP temelleri ve bellekteki bir liste üzerinde CRUD
 3. Veriyi SQLite'a taşımak
@@ -34,7 +34,9 @@ pip install -r requirements.txt           # sabitlenmiş paketleri kur
 uvicorn main:app --reload                 # geliştirme sunucusu: http://127.0.0.1:8000
 ```
 
-Endpoint'leri denemek için etkileşimli dokümantasyon: http://127.0.0.1:8000/docs
+Arayüz: http://127.0.0.1:8000/ — Endpoint'leri denemek için etkileşimli dokümantasyon: http://127.0.0.1:8000/docs
+
+Claude'un tarayıcı paneli için `.claude/launch.json`'da `todo-api` adında bir yapılandırma var. Kullanıcının kendi sunucusuyla çakışmasın diye 8001 portunu kullanır. İki sunucu da aynı `todos.db`'yi kullanır (`DB_PATH` mutlak).
 
 Ortamı aktifleştirmeden çalıştırmak için venv'in Python'u doğrudan çağrılır: `.\.venv\Scripts\python.exe -m uvicorn main:app --reload`
 
@@ -49,16 +51,23 @@ python -m pytest -q test_todos.py::test_hic_gorev_yokken_liste_bos_doner   # tek
 
 Veri, Python'un kendi `sqlite3` modülüyle ve ham SQL ile SQLite'ta saklanır (ORM yok, bu kullanıcının bilinçli tercihi).
 
-- `main.py`: FastAPI `app` ve CRUD endpoint'leri. Her endpoint `Depends(get_db)` ile istek başına bir bağlantı alır. PUT ve DELETE önce arayıp sonra değiştirmez, tek bir SQL ifadesi çalıştırır ve `rowcount == 0` ise 404 döner. `TodoId` path parametresini 1 ile 2**63-1 arasında sınırlar (`ge=1`, `le=2**63 - 1`): 0 ve negatifler hiç var olamayacağı için, büyük değerler ise sqlite3'te `OverflowError` (500) ürettiği için 422 döner. Bu aralıkta olup bulunamayan id 404 döner. `lifespan` açılışta `init_db()` çağırır.
+- `main.py`: FastAPI `app` ve CRUD endpoint'leri. Her endpoint `Depends(get_db)` ile istek başına bir bağlantı alır. PUT ve DELETE önce arayıp sonra değiştirmez, tek bir SQL ifadesi çalıştırır ve `rowcount == 0` ise 404 döner. PATCH sadece `completed`'ı değiştirir ve `UPDATE ... RETURNING` ile güncellenen satırı tek ifadede geri alır. `GET /` arayüzü (`static/index.html`) döndürür, `/static` adresi `StaticFiles` ile `static/` klasörüne bağlıdır (`STATIC_DIR` mutlak yol). `TodoId` path parametresini 1 ile 2**63-1 arasında sınırlar (`ge=1`, `le=2**63 - 1`): 0 ve negatifler hiç var olamayacağı için, büyük değerler ise sqlite3'te `OverflowError` (500) ürettiği için 422 döner. Bu aralıkta olup bulunamayan id 404 döner. `lifespan` açılışta `init_db()` çağırır.
 - `database.py`: `DB_PATH` (dosyanın konumuna göre mutlak yol, `todos.db`), `init_db()` (`CREATE TABLE IF NOT EXISTS`, `id INTEGER PRIMARY KEY AUTOINCREMENT`, böylece silinen id'ler tekrar kullanılmaz) ve `get_db()` (yield'li dependency, `row_factory = sqlite3.Row`, `check_same_thread=False`).
-- `models.py`: Pydantic istek modelleri (`TodoCreate`, `TodoUpdate`). Bunlar tablo değil, API'nin kabul ettiği JSON'un şablonu. Ortak `Baslik` tipi: `strip_whitespace=True`, `min_length=1`, `max_length=200` (önce kırpar, sonra uzunluğa bakar). İki modelde de `extra="forbid"`, yani bilinmeyen alanlar 422. Doğrulama hataları FastAPI'nin varsayılan 422 formatıyla döner, özel exception handler yok (kullanıcının kararı).
+- `models.py`: Pydantic istek modelleri (`TodoCreate`, `TodoUpdate`, PATCH için sadece `completed` içeren `TodoDurum`). Bunlar tablo değil, API'nin kabul ettiği JSON'un şablonu. Ortak `Baslik` tipi: `strip_whitespace=True`, `min_length=1`, `max_length=200` (önce kırpar, sonra uzunluğa bakar). İki modelde de `extra="forbid"`, yani bilinmeyen alanlar 422. Doğrulama hataları FastAPI'nin varsayılan 422 formatıyla döner, özel exception handler yok (kullanıcının kararı).
 - `test_todos.py`: Autouse `gecici_veritabani` fixture'ı `monkeypatch` ile `database.DB_PATH`'i her test için `tmp_path` içindeki yeni bir dosyaya yönlendirir ve `init_db()` çağırır. Gerçek `todos.db`'ye dokunulmaz. Doğrulama testleri `gorev_gonder(metod, govde)` yardımcısını ve `parametrize`'ı kullanarak her kuralı POST ve PUT için birlikte test eder. PUT'ta yardımcı önce "Süt al" başlıklı bir görev oluşturur, bu yüzden PUT sonrası beklenen değer "Süt al" olmamalı (yoksa PUT başarısız olsa da test geçer).
+- `static/`: Arayüz. `index.html` (iskelet, öğeleri `id` ile), `style.css` (renkler en üstte CSS değişkenlerinde, `prefers-color-scheme` ile koyu tema), `app.js` (davranış). `app.js`'teki ilkeler:
+  - Tüm istekler tek bir `istek()` fonksiyonundan geçer. `fetch` 404/422'de hata fırlatmadığı için `!yanit.ok` kontrolü orada yapılır.
+  - Doğru bilgi sunucuda: her değişiklikten sonra liste `GET /todos` ile baştan çekilir. Bir istek başarısız olursa ekran eski haline döndürülür (örneğin kutucuk geri alınır).
+  - Doğrulama kuralları sadece sunucuda (`models.py`). Arayüz başlığı kontrol etmez, `maxlength` de kullanmaz. 422'deki `type` alanını Türkçe mesaja çevirir (`HATA_MESAJLARI`).
+  - Kullanıcı metni her zaman `textContent` ile yazılır, asla `innerHTML` ile (XSS).
+  - "Ekle" düğmesi istek sürerken kapalıdır (çift gönderim olmasın). İşaretleme PUT değil PATCH kullanır.
+  - JavaScript pytest ile test edilmez. Arayüz değişiklikleri tarayıcıda denenerek doğrulanır.
 - `requirements.txt`: Paketler `==` ile sabitlenmiştir. Yeni bir paket eklendiğinde bu dosya da güncellenir.
 - `.venv/`, `__pycache__/`, `.claude/` ve `todos.db` Git'e eklenmez. `.venv` kopyalanmaz veya commit'lenmez, `requirements.txt` ile yeniden oluşturulur.
 
 Bilinen sınırlamalar ve ertelenen konular:
 - **Şema değişikliği:** `CREATE TABLE IF NOT EXISTS` var olan tabloyu güncellemez. Tablo tanımı değişirse geliştirme ortamındaki `todos.db` silinmeli. Migration aracı yok.
-- **Eşzamanlılık:** Aşama 2'deki "bul, sonra listeden çıkar" yarışı SQLite'a geçişle ortadan kalktı. id'yi SQLite üretiyor, UPDATE ve DELETE tek ifade.
+- **Eşzamanlılık:** Aşama 2'deki "bul, sonra listeden çıkar" yarışı SQLite'a geçişle ortadan kalktı. id'yi SQLite üretiyor, UPDATE ve DELETE tek ifade. Arayüzde işaretleme için PUT yerine PATCH kullanıldığı için, başka bir sekmede değiştirilen başlık artık ezilmiyor. Ama PUT ile iki sekme aynı anda başlığı değiştirirse son yazan kazanır (sürüm/ETag kontrolü yok).
 - **Gevşek tip dönüşümü:** `completed` Pydantic'in varsayılan (lax) modunda olduğu için `"true"`, `"false"`, `1`, `0` gibi değerleri de bool'a çevirir. Sadece JSON `true`/`false` istenirse `StrictBool` kullanılabilir. Bilerek bırakıldı.
 - **Görünmez karakterler:** `strip_whitespace` sadece boşlukları kırpar. Sıfır genişlikte boşluk (`​`) gibi görünmez karakterlerden oluşan ya da ortasında satır sonu olan başlıklar kabul edilir. Bilerek bırakıldı.
 

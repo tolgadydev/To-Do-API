@@ -1,0 +1,250 @@
+/*
+  style.css — Arayüzün görünümü
+
+  Renkler ve ölçüler en üstte "CSS değişkenleri" (--isim) olarak tanımlı.
+  Bir rengi değiştirmek için sadece burayı değiştirmek yeterli.
+*/
+
+:root {
+  --arkaplan: #f4f1ec;
+  --kart: #ffffff;
+  --metin: #1f2328;
+  --soluk: #6b7280;
+  --cizgi: #e7e3dc;
+  --vurgu: #2f6f5e;          /* koyu yeşil: düğmeler, işaretli kutular */
+  --vurgu-acik: #e3efe9;
+  --hata: #b42318;
+  --hata-acik: #fdecea;
+  --golge: 0 1px 2px rgba(31, 35, 40, 0.04), 0 8px 24px rgba(31, 35, 40, 0.06);
+  --yaricap: 14px;
+}
+
+/* Kullanıcının işletim sistemi koyu temadaysa renkleri değiştir. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --arkaplan: #15171a;
+    --kart: #1e2126;
+    --metin: #e8e6e3;
+    --soluk: #9aa0a6;
+    --cizgi: #2e3238;
+    --vurgu: #6cc4a4;
+    --vurgu-acik: #1f3a31;
+    --hata: #ff8a80;
+    --hata-acik: #3a1f1d;
+    --golge: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 64px 16px;
+  background: var(--arkaplan);
+  color: var(--metin);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Ortada duran beyaz kart */
+.kart {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px;
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yaricap);
+  box-shadow: var(--golge);
+}
+
+.ust h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sayac {
+  margin: 4px 0 0;
+  color: var(--soluk);
+  font-size: 14px;
+}
+
+/* Yeni görev formu: kutu ve düğme yan yana */
+.form {
+  display: flex;
+  gap: 8px;
+  margin: 24px 0 8px;
+}
+
+.form input {
+  flex: 1;
+  padding: 12px 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--arkaplan);
+  border: 1px solid var(--cizgi);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form input:focus {
+  border-color: var(--vurgu);
+  box-shadow: 0 0 0 3px var(--vurgu-acik);
+}
+
+.form button {
+  padding: 0 20px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--vurgu);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.05s;
+}
+
+.form button:hover {
+  filter: brightness(1.08);
+}
+
+.form button:active {
+  transform: translateY(1px);
+}
+
+/* İstek sürerken (app.js düğmeyi kapatınca) soluk görünsün */
+.form button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Hata mesajı: içi boşken (:empty) tamamen gizli */
+.hata {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  color: var(--hata);
+  background: var(--hata-acik);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.hata:empty {
+  display: none;
+}
+
+/* Görev listesi */
+.liste {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+/*
+  Her görev satırı app.js'te şu yapıda üretilir:
+  <li class="gorev [tamam]">
+    <input type="checkbox">
+    <span class="gorev-baslik">...</span>
+    <button class="sil">×</button>
+  </li>
+*/
+.gorev {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.gorev:last-child {
+  border-bottom: none;
+}
+
+/* Kendi tasarımımızla onay kutusu */
+.gorev input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--cizgi);
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.gorev input[type="checkbox"]:hover {
+  border-color: var(--vurgu);
+}
+
+.gorev input[type="checkbox"]:checked {
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+}
+
+/* İşaretliyken ortada beyaz bir tik */
+.gorev input[type="checkbox"]:checked::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.gorev-baslik {
+  flex: 1;
+  overflow-wrap: anywhere;   /* uzun, boşluksuz başlıklar taşmasın */
+}
+
+/* Tamamlanmış görev: üstü çizili ve soluk */
+.gorev.tamam .gorev-baslik {
+  color: var(--soluk);
+  text-decoration: line-through;
+}
+
+/* Silme düğmesi: normalde görünmez, satırın üstüne gelince belirir */
+.sil {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--soluk);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.gorev:hover .sil,
+.sil:focus-visible {
+  opacity: 1;
+}
+
+.sil:hover {
+  color: var(--hata);
+  background: var(--hata-acik);
+}
+
+/* Liste boşken gösterilen mesaj */
+.bos {
+  margin: 24px 0 8px;
+  text-align: center;
+  color: var(--soluk);
+}
+
+/* app.js listede görev varsa bu sınıfı ekleyip mesajı gizler */
+.bos.gizli {
+  display: none;
+}

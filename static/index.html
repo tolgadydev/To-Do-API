@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!--
+  index.html — To-Do arayüzünün iskeleti
+
+  HTML sadece sayfada NE olduğunu tanımlar: bir başlık, bir form, bir liste.
+  Görünümü style.css, davranışı (API'ye istek atmak, listeyi doldurmak)
+  app.js belirler.
+-->
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Görevlerim</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="kart">
+    <header class="ust">
+      <div>
+        <h1>Görevlerim</h1>
+        <!-- Kalan görev sayısı. app.js doldurur, örneğin "3 görev kaldı". -->
+        <p id="sayac" class="sayac"></p>
+      </div>
+    </header>
+
+    <!-- Yeni görev formu. Gönderilince app.js POST /todos isteği atar. -->
+    <form id="gorev-formu" class="form">
+      <input id="baslik-kutusu" type="text" placeholder="Ne yapman gerekiyor?"
+             autocomplete="off" aria-label="Yeni görev">
+      <button type="submit">Ekle</button>
+    </form>
+
+    <!-- Hata mesajlarının gösterileceği yer. Boşken görünmez (style.css). -->
+    <p id="hata-mesaji" class="hata" role="alert"></p>
+
+    <!-- Görev listesi. İçini app.js, GET /todos yanıtına göre doldurur. -->
+    <ul id="gorev-listesi" class="liste"></ul>
+
+    <!-- Liste boşken gösterilen mesaj. app.js görünürlüğünü ayarlar. -->
+    <p id="bos-liste" class="bos">Henüz görev yok. İlkini yukarıdan ekle ✨</p>
+  </main>
+
+  <!--
+    defer: "HTML'in tamamı okunduktan sonra çalıştır."
+    Böylece app.js çalıştığında gorev-listesi gibi öğeler zaten sayfada olur.
+  -->
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -42,3 +42,12 @@ class TodoUpdate(BaseModel):
 
     title: Baslik
     completed: bool
+
+
+# PATCH /todos/{todo_id} için. PATCH "sadece gönderdiğimi değiştir" demek.
+# Bu modelde sadece completed var: arayüz bir kutucuğu işaretlerken
+# başlığa hiç dokunmaz. Başlık değiştirmek PUT'un işi.
+class TodoDurum(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    completed: bool

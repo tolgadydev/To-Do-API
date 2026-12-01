@@ -5,12 +5,22 @@
 
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path as DosyaYolu
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from database import get_db, init_db
-from models import TodoCreate, TodoUpdate
+from models import TodoCreate, TodoDurum, TodoUpdate
+
+# Arayüz dosyalarının (HTML, CSS, JS) bulunduğu klasör.
+# DB_PATH'teki gibi bu dosyanın konumuna göre mutlak yol: sunucu
+# nereden başlatılırsa başlatılsın doğru klasörü bulur.
+# (Path adı FastAPI'nin path parametresi için kullanıldığından,
+# pathlib'in Path'ini DosyaYolu adıyla içe aktardık.)
+STATIC_DIR = DosyaYolu(__file__).parent / "static"
 
 # SQLite tamsayıları 64 bitte saklar, en büyük değer 2**63 - 1.
 # Python'un int'inin sınırı yok, bu yüzden daha büyük bir id SQL'e
@@ -38,14 +48,22 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="To-Do API", lifespan=lifespan)
 
 
+# mount: "/static ile başlayan her adresi StaticFiles'a devret."
+# /static/app.js isteği gelince STATIC_DIR/app.js dosyası olduğu gibi
+# gönderilir. Content-Type'ı dosya uzantısından kendisi belirler
+# (.js → javascript, .css → text/css).
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
 # @app.get("/") bir "dekoratör"dür:
 # "Biri bu sunucuya GET metoduyla '/' adresine istek atarsa,
 #  hemen altındaki fonksiyonu çalıştır" demektir.
-@app.get("/")
-def read_root():
-    # Python sözlüğü (dict) döndürüyoruz; FastAPI bunu
-    # otomatik olarak JSON'a çevirip istemciye gönderir.
-    return {"mesaj": "To-Do API çalışıyor!"}
+# Ana sayfa arayüzü döndürür. FileResponse dosyayı okuyup gönderir ve
+# .html uzantısından Content-Type: text/html başlığını ekler.
+# include_in_schema=False: bu bir API endpoint'i değil, /docs'ta görünmesin.
+@app.get("/", include_in_schema=False)
+def ana_sayfa():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 # Veritabanından gelen satırı API'nin döndürdüğü sözlüğe çevirir.
@@ -130,6 +148,29 @@ def update_todo(
     if cursor.rowcount == 0:
         raise gorev_bulunamadi()
     return {"id": todo_id, "title": todo_update.title, "completed": todo_update.completed}
+
+
+# PATCH = "kısmi güncelle". PUT'tan farkı: sadece gönderilen alan değişir.
+# Arayüz bir kutucuğu işaretlerken bunu kullanır, böylece başka bir yerde
+# değiştirilmiş bir başlığı eski haliyle ezmez.
+@app.patch("/todos/{todo_id}")
+def patch_todo(
+    todo_id: TodoId, durum: TodoDurum, conn: sqlite3.Connection = Depends(get_db)
+):
+    # Yanıtta görevin tamamını (başlığıyla birlikte) döndürmemiz gerekiyor,
+    # ama başlık istekte yok. RETURNING: "güncellediğin satırı bana geri ver."
+    # Böylece güncelleme ve okuma tek bir SQL ifadesinde, araya başka bir
+    # değişiklik giremeden yapılır.
+    row = conn.execute(
+        "UPDATE todos SET completed = ? WHERE id = ? RETURNING id, title, completed",
+        (durum.completed, todo_id),
+    ).fetchone()
+    conn.commit()
+
+    # Hiçbir satır güncellenmediyse RETURNING de hiçbir şey döndürmez.
+    if row is None:
+        raise gorev_bulunamadi()
+    return row_to_dict(row)
 
 
 # DELETE = "sil". status_code=204 → "başarılı, gönderecek içerik yok."

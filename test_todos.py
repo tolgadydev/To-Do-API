@@ -304,3 +304,69 @@ def test_sifir_veya_negatif_id_422_doner(metod, govde, todo_id):
     response = client.request(metod, f"/todos/{todo_id}", json=govde)
 
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Aşama 6: Arayüz
+#
+# Arayüzün kendisi (düğmeler, liste) tarayıcıda çalışan JavaScript, onu
+# pytest ile test etmiyoruz. Burada test ettiğimiz şey sunucunun sözü:
+# ana sayfada arayüzü, /static/ altında da onun dosyalarını sunması.
+# ---------------------------------------------------------------------------
+
+
+def test_ana_sayfa_html_arayuzu_doner():
+    response = client.get("/")
+
+    assert response.status_code == 200
+    # Content-Type: yanıtın türünü söyleyen başlık (header).
+    # Tarayıcı bunu "text/html" görünce gövdeyi bir sayfa olarak çizer.
+    # "application/json" görseydi JSON metni olarak gösterirdi.
+    assert response.headers["content-type"].startswith("text/html")
+
+
+def test_arayuzun_javascript_dosyasi_sunulur():
+    response = client.get("/static/app.js")
+
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+
+
+# ---------------------------------------------------------------------------
+# PATCH: kısmi güncelleme
+#
+# PUT "tamamını değiştir" demek: title'ı da göndermek zorunda. Arayüz
+# sadece bir kutucuğu işaretlerken, ekrandaki (belki eskimiş) başlığı da
+# geri yazıyordu. PATCH ise sadece gönderilen alanı değiştirir.
+# ---------------------------------------------------------------------------
+
+
+def test_patch_sadece_tamamlandi_durumunu_degistirir():
+    client.post("/todos", json={"title": "Süt al"})
+    # Başka biri (başka bir sekme) başlığı değiştiriyor...
+    client.put("/todos/1", json={"title": "Laktozsuz süt al", "completed": False})
+
+    # ...ve biz sadece "tamamlandı" bilgisini gönderiyoruz.
+    response = client.patch("/todos/1", json={"completed": True})
+
+    assert response.status_code == 200
+    # Başlık, PUT'tan gelen YENİ haliyle kalmalı: PATCH ona dokunmaz.
+    beklenen = {"id": 1, "title": "Laktozsuz süt al", "completed": True}
+    assert response.json() == beklenen
+    assert client.get("/todos/1").json() == beklenen
+
+
+def test_olmayan_gorev_patch_edilince_404_doner():
+    response = client.patch("/todos/999", json={"completed": True})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Görev bulunamadı"}
+
+
+def test_patch_bilinmeyen_alan_422_doner():
+    client.post("/todos", json={"title": "Süt al"})
+
+    # PATCH sadece "completed" alır. Başlık değiştirmek PUT'un işi.
+    response = client.patch("/todos/1", json={"completed": True, "title": "X"})
+
+    assert response.status_code == 422
