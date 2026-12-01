@@ -17,9 +17,11 @@ from models import TodoCreate, TodoUpdate
 # verilince sqlite3 OverflowError fırlatır ve istemci 500 alır.
 # Path(le=...) ile id'yi baştan sınırlıyoruz: daha büyük bir değer
 # endpoint'e hiç ulaşmaz, FastAPI kendisi 422 döner.
+# ge=1: id'ler 1'den başlar (AUTOINCREMENT), 0 veya negatif bir id hiçbir
+# zaman var olamaz. Bu "görev bulunamadı" (404) değil, "geçersiz istek" (422).
 # Annotated: "bu bir int, ama şu ek kuralla" demenin yolu. TodoId'yi
 # üç endpoint'te kullanıyoruz, kural tek bir yerde tanımlı.
-TodoId = Annotated[int, Path(le=2**63 - 1)]
+TodoId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 
 # lifespan: uygulamanın açılışında ve kapanışında çalışacak kod.

@@ -281,3 +281,22 @@ def test_bilinmeyen_alan_422_doner(metod, govde):
     # Sessizce yok saymak yerine reddediyoruz: istemci gönderdiği
     # bir alanın işe yaramadığını hemen öğrenmeli.
     assert response.status_code == 422
+
+
+# İki parametrize üst üste: pytest tüm kombinasyonları dener.
+# 3 metod x 2 id = 6 test (GET/0, GET/-5, PUT/0, PUT/-5, DELETE/0, DELETE/-5).
+@pytest.mark.parametrize("todo_id", [0, -5])
+@pytest.mark.parametrize(
+    "metod, govde",
+    [
+        ("GET", None),
+        ("PUT", {"title": "Ekmek al", "completed": True}),
+        ("DELETE", None),
+    ],
+)
+def test_sifir_veya_negatif_id_422_doner(metod, govde, todo_id):
+    # id'ler 1'den başlar: 0 veya negatif bir id hiçbir zaman var olamaz.
+    # Bu "görev bulunamadı" (404) değil, "geçersiz istek" (422).
+    response = client.request(metod, f"/todos/{todo_id}", json=govde)
+
+    assert response.status_code == 422
