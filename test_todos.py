@@ -237,13 +237,17 @@ def test_sadece_bosluktan_olusan_baslik_422_doner(metod):
 
 @pytest.mark.parametrize("metod", ["POST", "PUT"])
 def test_basliktaki_kenar_bosluklari_kirpilir(metod):
-    gorev_gonder(metod, {"title": "  Süt al  "})
+    # Dikkat: PUT'ta gorev_gonder görevi önce "Süt al" ile oluşturuyor.
+    # Burada da "Süt al" bekleseydik, PUT hiç çalışmasa bile test geçerdi.
+    # Beklenen değer, başlangıç değerinden FARKLI olmalı.
+    yanit = gorev_gonder(metod, {"title": "  Ekmek al  "})
+    assert yanit.status_code in (200, 201)
 
     # Kaydedilen hali GET ile okuyoruz: kırpma hem yanıtta değil,
-    # veritabanında da olmuş olmalı. Aradaki boşluk ("Süt al") kalmalı.
+    # veritabanında da olmuş olmalı. Aradaki boşluk ("Ekmek al") kalmalı.
     response = client.get("/todos/1")
 
-    assert response.json()["title"] == "Süt al"
+    assert response.json()["title"] == "Ekmek al"
 
 
 @pytest.mark.parametrize("metod", ["POST", "PUT"])
