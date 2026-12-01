@@ -244,3 +244,21 @@ def test_basliktaki_kenar_bosluklari_kirpilir(metod):
     response = client.get("/todos/1")
 
     assert response.json()["title"] == "Süt al"
+
+
+@pytest.mark.parametrize("metod", ["POST", "PUT"])
+def test_200_karakterden_uzun_baslik_422_doner(metod):
+    # "a" * 201: 201 tane "a" harfinden oluşan bir metin.
+    response = gorev_gonder(metod, {"title": "a" * 201})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("metod", ["POST", "PUT"])
+def test_tam_200_karakterlik_baslik_kabul_edilir(metod):
+    # Sınırın kendisi: 200 karakter hâlâ geçerli olmalı ("en fazla 200").
+    response = gorev_gonder(metod, {"title": "a" * 200})
+
+    # 2xx: POST için 201, PUT için 200. İkisi de "başarılı" demek.
+    assert response.status_code in (200, 201)
+    assert response.json()["title"] == "a" * 200

@@ -15,9 +15,12 @@ from pydantic import BaseModel, StringConstraints
 # - strip_whitespace=True: baştaki ve sondaki boşluklar (boşluk, sekme,
 #   satır sonu) kırpılır. "  Süt al  " → "Süt al".
 # - min_length=1: başlık boş olamaz.
+# - max_length=200: başlık en fazla 200 karakter olabilir (200 dahil).
 # Pydantic önce kırpar, SONRA uzunluğa bakar. Bu yüzden "   " önce ""
 # olur ve min_length=1 kuralına takılır.
-Baslik = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Baslik = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 
 
 # POST /todos için. Sadece title var, çünkü id'yi veritabanı üretir
