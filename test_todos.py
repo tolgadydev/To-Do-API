@@ -197,3 +197,31 @@ def test_sqlite_sinirindan_buyuk_id_422_doner(metod, govde):
     response = client.request(metod, f"/todos/{2**63}", json=govde)
 
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Aşama 4: Doğrulama
+#
+# Başlık kuralları hem oluştururken (POST) hem güncellerken (PUT) geçerli.
+# Her kuralı iki metod için ayrı ayrı yazmak yerine, testleri
+# parametrize ile iki metod için de çalıştırıyoruz.
+# ---------------------------------------------------------------------------
+
+
+def gorev_gonder(metod, govde):
+    # POST: yeni bir görev oluşturmaya çalışır.
+    # PUT: önce geçerli bir görev oluşturur, sonra onu güncellemeye çalışır.
+    #      PUT'ta completed da zorunlu olduğu için, govde'de yoksa False ekler.
+    if metod == "POST":
+        return client.post("/todos", json=govde)
+    client.post("/todos", json={"title": "Süt al"})
+    return client.put("/todos/1", json={"completed": False, **govde})
+
+
+@pytest.mark.parametrize("metod", ["POST", "PUT"])
+def test_bos_baslik_422_doner(metod):
+    response = gorev_gonder(metod, {"title": ""})
+
+    # 422 Unprocessable Content: "isteğin biçimi doğru (geçerli JSON),
+    # ama içeriği kurallara uymuyor."
+    assert response.status_code == 422

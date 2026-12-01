@@ -3,18 +3,27 @@
 # Bu sınıflar veritabanı tablosu DEĞİL. Tablo database.py'de SQL ile
 # tanımlı. Bunlar, istemcinin HTTP isteğinin gövdesinde göndermesi
 # gereken JSON'un şablonu. FastAPI gelen veriyi bunlara göre kontrol eder.
+# Kurallara uymayan bir istek endpoint'e hiç ulaşmaz, FastAPI 422 döner.
 
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, StringConstraints
+
+# Görev başlığının kuralları. Annotated: "bu bir str, ama şu ek kurallarla".
+# Kurallar tek bir yerde tanımlı, iki model de bu tipi kullanıyor.
+# (main.py'deki TodoId ile aynı fikir.)
+# - min_length=1: başlık boş olamaz.
+Baslik = Annotated[str, StringConstraints(min_length=1)]
 
 
 # POST /todos için. Sadece title var, çünkü id'yi veritabanı üretir
 # ve yeni görev her zaman tamamlanmamış (completed=False) başlar.
 class TodoCreate(BaseModel):
-    title: str
+    title: Baslik
 
 
 # PUT /todos/{todo_id} için. PUT "tamamını değiştir" demek olduğu için
 # iki alan da zorunlu. id yok, çünkü id URL'de (/todos/1) zaten belli.
 class TodoUpdate(BaseModel):
-    title: str
+    title: Baslik
     completed: bool
