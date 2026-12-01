@@ -7,7 +7,7 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 # Görev başlığının kuralları. Annotated: "bu bir str, ama şu ek kurallarla".
 # Kurallar tek bir yerde tanımlı, iki model de bu tipi kullanıyor.
@@ -26,11 +26,19 @@ Baslik = Annotated[
 # POST /todos için. Sadece title var, çünkü id'yi veritabanı üretir
 # ve yeni görev her zaman tamamlanmamış (completed=False) başlar.
 class TodoCreate(BaseModel):
+    # extra="forbid": modelde olmayan bir alan gelirse sessizce atma, reddet (422).
+    # Böylece istemci, yazım hatası yaptığı ya da desteklenmeyen bir alanı
+    # gönderdiği zaman işe yaramadığını hemen öğrenir.
+    model_config = ConfigDict(extra="forbid")
+
     title: Baslik
 
 
 # PUT /todos/{todo_id} için. PUT "tamamını değiştir" demek olduğu için
 # iki alan da zorunlu. id yok, çünkü id URL'de (/todos/1) zaten belli.
 class TodoUpdate(BaseModel):
+    # Gövdede "id" gönderen istemci, id'yi değiştirdiğini sanmasın.
+    model_config = ConfigDict(extra="forbid")
+
     title: Baslik
     completed: bool

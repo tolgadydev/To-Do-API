@@ -262,3 +262,22 @@ def test_tam_200_karakterlik_baslik_kabul_edilir(metod):
     # 2xx: POST için 201, PUT için 200. İkisi de "başarılı" demek.
     assert response.status_code in (200, 201)
     assert response.json()["title"] == "a" * 200
+
+
+# Bu sefer parametrize iki değer alıyor: metod ve gövde.
+# Her satır bir test: ("POST", {...}) bir test, ("PUT", {...}) bir test.
+@pytest.mark.parametrize(
+    "metod, govde",
+    [
+        # Modelde olmayan bir alan: istemci bir "öncelik" ayarladığını sanıyor.
+        ("POST", {"title": "Süt al", "priority": 1}),
+        # Code-review'da bulunan açık: istemci id'yi değiştirdiğini sanıyor.
+        ("PUT", {"title": "Süt al", "id": 5}),
+    ],
+)
+def test_bilinmeyen_alan_422_doner(metod, govde):
+    response = gorev_gonder(metod, govde)
+
+    # Sessizce yok saymak yerine reddediyoruz: istemci gönderdiği
+    # bir alanın işe yaramadığını hemen öğrenmeli.
+    assert response.status_code == 422
