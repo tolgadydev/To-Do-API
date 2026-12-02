@@ -12,7 +12,7 @@ This is a learning project. It was built step by step, with tests written before
 - **Meaningful status codes**: `201 Created`, `204 No Content`, `404 Not Found`, `422 Unprocessable Content`
 - **Web interface** served by the same app: add, complete and delete tasks, with friendly error messages and a dark theme
 - **Interactive API docs** generated automatically at `/docs`
-- **40 automated tests** with pytest
+- **Automated tests** with pytest, covering every line and branch of the application code
 
 ## Tech stack
 
@@ -24,7 +24,7 @@ This is a learning project. It was built step by step, with tests written before
 | Validation | Pydantic (bundled with FastAPI) |
 | Database | SQLite via Python's built-in `sqlite3` module |
 | Frontend | HTML, CSS, vanilla JavaScript (`fetch`) |
-| Testing | pytest 9.2, FastAPI `TestClient` (httpx2) |
+| Testing | pytest 9.2, pytest-cov 7.1, FastAPI `TestClient` (httpx2) |
 
 ## Project structure
 
@@ -33,14 +33,22 @@ To-Do-API/
 ├── main.py           # FastAPI app: routes, status codes, serving the interface
 ├── database.py       # SQLite connection, table creation, per-request connection dependency
 ├── models.py         # Pydantic models: the shape and rules of accepted request bodies
-├── test_todos.py     # pytest test suite
+├── tests/
+│   ├── conftest.py         # shared fixtures: temporary database, test client
+│   ├── test_crud.py        # create, read, update (PUT/PATCH), delete
+│   ├── test_veritabani.py  # persistence, startup, ID reuse
+│   ├── test_dogrulama.py   # validation rules (422)
+│   └── test_arayuz.py      # serving the web interface
 ├── static/
 │   ├── index.html    # page structure
 │   ├── style.css     # styling (light and dark theme)
 │   └── app.js        # behavior: talks to the API with fetch
 ├── docs/             # personal learning notes (Turkish)
+├── pytest.ini        # test discovery settings
 └── requirements.txt  # pinned dependencies
 ```
+
+Test file names are in Turkish: *veritabanı* = database, *doğrulama* = validation, *arayüz* = interface.
 
 ## Getting started
 
@@ -76,6 +84,12 @@ python -m pytest -q
 ```
 
 Each test runs against its own temporary database, so your real `todos.db` is never touched.
+
+To see which lines the tests exercise:
+
+```bash
+python -m pytest -q --cov=main --cov=database --cov=models --cov-branch --cov-report=term-missing
+```
 
 ## API reference
 
@@ -153,5 +167,5 @@ The project was developed in stages, each one test-driven (red → green → ref
 2. REST basics: CRUD over an in-memory list
 3. Persistence: moving storage to SQLite
 4. Validation and error handling
-5. Testing *(tests were written throughout instead; coverage and test organization are still to do)*
+5. Testing: tests were written test-first throughout. This stage measured coverage, closed the last gap (the startup hook), and split the suite into topic files with shared fixtures
 6. Web interface with HTML and `fetch`, plus the `PATCH` endpoint

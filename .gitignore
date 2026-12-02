@@ -10,3 +10,7 @@ __pycache__/
 # SQLite veritabanı dosyası: içinde kullanıcının kendi görevleri var,
 # kod değil. Her bilgisayarda uygulama ilk açıldığında oluşur.
 todos.db
+
+# pytest-cov'un ölçüm verisi ve HTML raporu: her çalıştırmada yeniden üretilir
+.coverage
+htmlcov/
